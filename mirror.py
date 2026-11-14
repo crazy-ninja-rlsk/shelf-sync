@@ -345,6 +345,8 @@ def plan(goods, shop, dictionary, terms, links, skip, by_option=None):
             opt_stock[by_option[code_key]] += n
     for a, items in shop.items():
         term = next((n for pre, n in terms if a.startswith(pre)), None)
+        if term is not None and M.get("days_elsewhere") and not marked(a):
+            continue   # items with a catalogue term get their days from another job
         for r in items:
             if r["status"] != 1:
                 continue
