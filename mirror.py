@@ -185,7 +185,9 @@ def read_goods(cfg, locs):
     with sync.sql(cfg, cfg["sql"]["db"]) as cn:
         for c, name, bc, size, colour, grp, loc, qty in cn.execute(M["goods_query"]).fetchall():
             name, bc, c = sync.norm(name), code(bc), (c or "").strip()
-            gid = bc or "name:" + name
+            # one item = barcode + code: two cards with the same barcode but different codes (a reissue, a wrong
+            # barcode) used to merge, and the whole stock went to the older card's code
+            gid = (bc or "name:" + name, key(c))
             if gid not in goods:
                 m = size_in_name.search(name)
                 goods[gid] = dict(code=c, name=name, barcode=bc, size=(size or "").strip(), colour=(colour or "").strip(),
