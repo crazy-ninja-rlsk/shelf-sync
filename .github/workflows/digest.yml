@@ -41,6 +41,8 @@ jobs:
       BALANCE_TOKEN: ${{ secrets.BALANCE_TOKEN }}
       ORDERS_API_KEY: ${{ secrets.ORDERS_API_KEY }}
       NP_KEY: ${{ secrets.NP_KEY }}
+      MIRROR_JSON: ${{ secrets.MIRROR_JSON }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
       MANUAL: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
@@ -73,7 +75,7 @@ jobs:
           key: digest-sent-${{ steps.window.outputs.schedule }}-${{ steps.window.outputs.day }}
 
       - name: server
-        if: steps.window.outputs.kind == 'digest' && steps.sent.outputs.cache-hit != 'true'
+        if: (steps.window.outputs.kind == 'digest' || steps.window.outputs.kind == 'prices') && steps.sent.outputs.cache-hit != 'true'
         run: |
           PW="$(openssl rand -hex 16)Aa1!"
           echo "::add-mask::$PW"

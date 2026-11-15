@@ -945,6 +945,13 @@ class SyncHook:
                 if not sync.restored_time(self.cfg):
                     continue  # the checks come from the db: wait until a snapshot is restored
                 texts, files = [shipments_message(self.cfg, self.dcfg, now, self.log)], []
+            elif s["kind"] == "prices":
+                snap_time = sync.restored_time(self.cfg)
+                if not snap_time:
+                    continue  # the sale lines come from the db: wait until a snapshot is restored
+                import pricecheck
+                day = pricecheck.report_day(self.dcfg["prices"], now.date())
+                texts, files = [pricecheck.price_message(self.cfg, self.dcfg, day, snap_time, self.log)], []
             else:
                 snap_time = sync.restored_time(self.cfg)
                 if not snap_time:
@@ -1301,6 +1308,17 @@ def main():
             if not args.no_restore:
                 prepare_db(cfg_s, log, True)
             texts, files = [shipments_message(cfg_s, dcfg, dt.datetime.now(tz), log)], []
+        elif kind == "prices":
+            import pricecheck
+            cfg_p = sync.load_config()
+            if os.environ.get("BACKUP_DIR"):
+                cfg_p["sql"]["backup_dir"] = os.environ["BACKUP_DIR"]
+            snap_time = prepare_db(cfg_p, log, not args.no_restore)
+            if args.wait:
+                wait_until(send_at)
+            day = dt.date.fromisoformat(args.date) if args.date else \
+                pricecheck.report_day(dcfg["prices"], dt.datetime.now(tz).date())
+            texts, files = [pricecheck.price_message(cfg_p, dcfg, day, snap_time, log)], []
         elif kind == "branch":
             if args.wait:
                 wait_until(send_at)
