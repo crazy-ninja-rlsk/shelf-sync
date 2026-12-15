@@ -6,6 +6,9 @@ Everything specific (tables, queries, target) lives in EXPORT_JSON or export.loc
    "target": {"host": "...", "port": 22, "user": "...", "key": "...", "known_hosts": "..."}}
 
 python export.py --file out.db   builds the file and sends nothing.
+
+On the VPS the same copy is also kept locally (EXPORT_LOCAL, default /var/lib/shelf-db/shelf.db), because
+jobs on this host read it there (supplier-gone, book-tasks). Skipped when that folder is missing or not writable.
 """
 import argparse
 import datetime as dt
@@ -24,6 +27,7 @@ import sync
 
 HERE = Path(__file__).resolve().parent
 CHUNK = 5000
+LOCAL = os.environ.get("EXPORT_LOCAL", "/var/lib/shelf-db/shelf.db")
 
 
 def load_spec():
@@ -99,12 +103,34 @@ def send(spec, path):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def keep_local(path, log=print):
+    """Put the copy next to this host's readers: shelf.db, the previous one kept as shelf.db.prev.
+    Written beside the target and renamed, so a reader never sees half a file."""
+    dst = Path(LOCAL)
+    if not LOCAL or not dst.parent.is_dir() or not os.access(dst.parent, os.W_OK):
+        return False
+    tmp = dst.with_name("." + dst.name + ".tmp")
+    try:
+        shutil.copyfile(path, tmp)
+        tmp.chmod(0o640)
+        if dst.exists():
+            os.replace(dst, dst.with_name(dst.name + ".prev"))
+        os.replace(tmp, dst)
+    except Exception as e:
+        tmp.unlink(missing_ok=True)
+        log(f"local copy failed: {type(e).__name__}")
+        return False
+    log(f"local copy kept: {dst}")
+    return True
+
+
 def run(cfg, taken=None, log=print):
     spec = load_spec()
     t0 = time.time()
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "copy.db"
         build(cfg, spec, path, taken)
+        keep_local(path, log)
         size = send(spec, path)
     log(f"copy sent: {size // 1024} KB in {time.time() - t0:.0f} s")
 
