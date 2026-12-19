@@ -1003,8 +1003,12 @@ def mark_sent(sh, s, now):
 # ---------- telegram ----------
 
 def tg(token, method, **kw):
+    url = f"https://api.telegram.org/bot{token}/{method}"
+    if method == "getUpdates":
+        # another service may be the bot's only reader and offer a local copy in the same format
+        url = os.environ.get("TELEGRAM_UPDATES_URL") or url
     for attempt in range(5):
-        r = requests.post(f"https://api.telegram.org/bot{token}/{method}", timeout=120, **kw)
+        r = requests.post(url, timeout=120, **kw)
         j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         if r.status_code == 429:
             time.sleep(int((j.get("parameters") or {}).get("retry_after", 5)) + 1)
